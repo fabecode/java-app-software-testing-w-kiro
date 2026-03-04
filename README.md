@@ -33,6 +33,39 @@ The workflow followed a structured 7-stage process:
 
 Coverage: 61.6% line / 73.8% method / 86.5% class (targeted classes at ~95%+)
 
+![Code Coverage Report](assets/code-coverage-report.png)
+
+## What Was Tested and Why
+
+The testing strategy follows a tiered approach designed to maximize the survival rate of tests across the upgrade boundary.
+
+### Tier 1: API Contract Tests (43 tests)
+MockMvc tests that validate every REST endpoint's HTTP path, method, status code, and JSON response shape. These are the highest-value tests because they protect the contract that external consumers (including the frontend) depend on. If these pass after the upgrade, the API behaves identically from the outside.
+
+- SessionController (11 tests) — CRUD + setOwner, addGame, with 404 error paths
+- UserController (8 tests) — CRUD with/without name, with 404 error paths
+- GameController (12 tests) — CRUD + rules, users, timing, moves, states
+- MoveController (6 tests) — Create move (tests reflection dispatch path), get moves, with 400/404 errors
+- StateController (3 tests) — Get states, get by ID, with 404 error path
+- RulesController (3 tests) — Get all, get by ID, not found returns null
+
+### Tier 2: Business Logic Tests (62 tests)
+Pure unit tests with zero framework dependency — these survive any upgrade because they test logic, not wiring.
+
+- TicTacToe game engine (22 tests) — All 8 win patterns, move validation, state transitions, wrong-turn handling
+- Domain objects (17 tests) — Lazy initialization of collections (Session.addGame, Game.setUser/setState/setMove), fluent builders (Move, Rules), constructor behavior
+- Factory logic (20 tests) — SessionFactory, UserFactory, GameFactory, StateFactory, RulesFactory — business orchestration with mocked data access
+- Identifiers (4 tests) — Random ID uniqueness, format, non-null guarantees
+
+### What Was NOT Tested (and Why)
+- Model classes (DynamoDB CRUD) — Mocked in all tests. These are pure AWS SDK wiring that isn't at risk from a Java/Spring upgrade. Testing them would require DynamoDB Local or real AWS credentials.
+- Sns notifications — Mocked. Fire-and-forget side effect, not core behavior.
+- Application, WebConfig, SimpleCORSFilter — Infrastructure boilerplate that will change during the upgrade anyway.
+- Frontend (AngularJS) — Customer uses split repos; E2E tests belong in the frontend repo.
+
+### Key Technical Challenge
+The codebase uses `new` to instantiate all dependencies (no Spring DI). A `TestUtils.setField()` reflection helper was created to inject mocks into controller and factory fields without modifying production code.
+
 ## Running the Tests
 
 ```bash
